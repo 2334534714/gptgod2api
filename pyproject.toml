@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gptgod2api"
+version = "0.1.0"
+description = "GPT-GOD multi-account gateway with OAuth daily auto-checkin, per-account device IDs, official API load balancing, balance tracking, and prompt-based function calling"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115,<1",
+  "uvicorn>=0.34,<1",
+  "httpx>=0.28,<1",
+  "cryptography>=44",
+  "jsonschema>=4.22,<5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.25", "ruff>=0.9"]
+
+[project.scripts]
+gptgod2api = "gptgodpool.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["gptgodpool*"]
+
+[tool.setuptools.package-data]
+gptgodpool = ["static/*", "bundled_models.json"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "RUF"]
+ignore = ["E501", "RUF001"]

@@ -1,0 +1,4 @@
+# 每行一个 Outlook OAuth2 邮箱，四段以 ---- 分隔：
+# email----password----client_id----refresh_token
+# 复制本文件为 outlook_accounts.txt 并填入你自己的邮箱池（outlook_accounts.txt 已加入 .gitignore，不会被提交）
+# example@outlook.com----your_email_password----your_client_id----your_refresh_token

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark"><title>GPTGodPool · GPT-GOD 多号签到与负载均衡网关</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/app.css"><script src="/static/app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="GPTGodPool 首页"><span class="brand-icon">g<span>↗</span></span><span>GPTGodPool<small>GPT-GOD CHECKIN &amp; API POOL</small></span></a>
+      <div class="workspace-label">工作空间 <span>LOCAL</span></div>
+      <nav aria-label="主导航">
+        <button class="nav-item selected" data-page="overview"><span class="nav-icon">◫</span>运行总览<span class="nav-arrow">↗</span></button>
+        <button class="nav-item" data-page="accounts"><span class="nav-icon">▤</span>账号池<span class="count" id="nav-count">0</span></button>
+        <button class="nav-item" data-page="connect"><span class="nav-icon">⌘</span>API 与多 Key</button>
+        <button class="nav-item" data-page="logs"><span class="nav-icon">≡</span>请求日志</button>
+      </nav>
+      <div class="sidebar-note"><span class="tiny-label">OAuth 签到 + 官方 API 直连</span><p>独立设备码自动每日签到 5000 积分，<br>官方 API 多号均衡与提示词函数调用。</p><span class="note-line"></span><span class="mono">OPENAI · TOOLS · CHECKIN</span></div>
+      <div class="sidebar-bottom"><span class="connection"><i id="connection-dot"></i><span id="connection-label">等待连接</span></span><span class="mono" id="version">v0.1.0</span></div>
+    </aside>
+    <main>
+      <header class="topbar"><div class="breadcrumb">工作空间 <span>/</span> <strong id="breadcrumb">运行总览</strong></div><div class="top-actions"><span class="local-badge" id="checkin-badge"><span></span> 每日自动签到已开启</span><button id="logout" class="icon-button" title="退出管理" aria-label="退出管理">⇥</button></div></header>
+      <div class="content">
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">GPT-GOD POOL · OAUTH CHECKIN · OFFICIAL API · PROMPT TOOLS</div>
+            <h1 id="page-title">GPT-GOD 多号签到与负载均衡网关<span class="accent">。</span></h1>
+            <p id="page-description">OAuth 登录后每日自动完成 God Agent 签到领取 5000 积分，请求直走官方 API 多号轮询并提供提示词函数调用。</p>
+          </div>
+          <div class="heading-actions">
+            <button class="button subtle" id="refresh"><span id="refresh-icon">↻</span> 刷新</button>
+            <button class="button subtle" id="checkin-all">一键签到</button>
+            <button class="button subtle" id="refresh-balances">刷新积分</button>
+            <button class="button subtle" id="open-proxy-pool">代理池</button>
+            <button class="button subtle" id="open-onboard">邮箱池 / 自动 OAuth</button>
+            <button class="button subtle" id="open-import">导入账号</button>
+            <button class="button subtle" id="export-accounts">导出账号</button>
+            <button class="button primary" id="add-account">＋ 添加账号</button>
+          </div>
+        </div>
+
+        <section data-section="overview" aria-label="运行总览">
+          <div class="metrics">
+            <article class="metric"><div class="metric-label">可用 API 账号 <span>↗</span></div><div class="metric-number"><span id="stat-ready">0</span><small>/ <span id="stat-total">0</span></small></div><div class="metric-foot"><i class="status-dot green"></i><span id="stat-account-note">尚未添加账号</span></div></article>
+            <article class="metric"><div class="metric-label">号池总积分 / 今日已签 <span>↗</span></div><div class="metric-number"><span id="stat-credits">0</span><small>/ <span id="stat-checked">0</span></small></div><div class="metric-foot"><button class="text-button" id="toggle-auto-checkin" style="padding:0;font-size:10px;color:var(--orange)">自动签到: 开启</button> · <span id="stat-default-model">默认 gemini-3.8-flash</span></div></article>
+            <article class="metric"><div class="metric-label">近 24 小时请求 <span>↗</span></div><div class="metric-number" id="stat-requests">0</div><div class="metric-foot" id="stat-success-note">等待第一条请求</div></article>
+            <article class="metric"><div class="metric-label">平均响应耗时 <span>↗</span></div><div class="metric-number"><span id="stat-latency">—</span><small>s</small></div><div class="metric-foot">成功请求的完整响应时间</div></article>
+          </div>
+          <div class="endpoint-strip"><div class="endpoint-icon">⌘</div><div class="endpoint-info"><span>你的统一 OpenAI API 入口</span><code id="endpoint-label"></code></div><span class="protocol-badge">OpenAI · Vision · Prompt Tools</span><button class="button compact" id="copy-endpoint">复制地址 <span>⧉</span></button></div>
+          <div class="section-heading"><div><h2>账号池预览 <span class="pill" id="pool-count">0 个账号</span></h2><p>独立设备码 (UUID v4 / SHA-256) · OAuth 每日 5000 积分签到 · 官方 API Key 加权最少连接负载均衡</p></div><button class="text-button" data-goto="accounts">管理全部账号 ↗</button></div>
+          <div id="overview-accounts"></div>
+          <div class="bottom-grid">
+            <article class="panel getting-started">
+              <div class="panel-kicker">GET CONNECTED <span>01 — 03</span></div>
+              <h2>三步接入你的 GPT-GOD 账号。</h2>
+              <ol>
+                <li><span>01</span><div><strong>添加账号并填写官方 API Key</strong><p>点击「添加账号」创建独立设备指纹，填写网页端生成的 <code>sk-...</code> 官方 API Key（也可 OAuth 登录后自动拉取）。</p></div></li>
+                <li><span>02</span><div><strong>OAuth 浏览器登录开启自动签到</strong><p>点击「OAuth 登录」打开 <code>gptgod.online/qr?c=...</code> 确认授权，系统自动保存刷新令牌、查询积分余额并每日自动签到领取 5000 积分。</p></div></li>
+                <li><span>03</span><div><strong>通过统一入口调用（含函数调用）</strong><p>客户端使用默认模型 <code>gemini-3.8-flash</code> 调用 <code>/v1/chat/completions</code>，自动多号均衡并用提示词注入/提取支持 Function Calling。</p></div></li>
+              </ol>
+            </article>
+            <article class="panel route-panel">
+              <div class="panel-kicker">REQUEST ROUTING <span class="live-label"><i></i> 实时状态</span></div>
+              <div class="route">
+                <div><span class="route-node">⌘</span><strong>客户端</strong><small>多 Key 鉴权</small></div>
+                <span class="route-line">→</span>
+                <div><span class="route-node gateway">g↗</span><strong>GPTGodPool</strong><small>提示词工具协议</small></div>
+                <span class="route-line">→</span>
+                <div><span class="route-node">▤</span><strong>官方 API</strong><small id="route-ready">0 个可用账号</small></div>
+              </div>
+              <div class="route-caption"><i class="status-dot orange"></i><span>聊天请求直连 <code>api.gptgod.online/v1</code>（多号轮询 + 自动故障切换）；God Agent 侧仅负责独立设备码的 OAuth 保活、积分查询与每日自动签到。</span></div>
+            </article>
+          </div>
+        </section>
+
+        <section data-section="accounts" hidden aria-label="账号池">
+          <div class="filter-bar">
+            <label class="search-field"><span>⌕</span><input id="account-search" type="search" placeholder="搜索账号名称、邮箱、UID 或状态" aria-label="搜索账号"></label>
+            <div style="display:flex;align-items:center;gap:12px"><button class="button compact" id="batch-concurrency">批量改并发</button><button class="button compact" id="batch-proxy">批量配代理</button><div class="filter-info" id="account-summary">0 个账号</div></div>
+          </div>
+          <div id="all-accounts"></div>
+          <div class="notice">每个账号自动绑定唯一设备码（UUID v4 / SHA-256）。「OAuth 登录」用于每日自动签到与积分余额查询；「填 Key」用于填写 GPT-GOD 网页端官方 API Key 参与多号负载均衡。</div>
+        </section>
+
+        <section data-section="connect" hidden aria-label="API 与多 Key">
+          <div class="panel batch-panel">
+            <div class="code-heading">
+              <div><div class="panel-kicker">MULTI-KEY MANAGEMENT</div><h2>客户端 API Key 管理</h2></div>
+              <button class="button primary" id="create-key-btn">＋ 新建 API Key</button>
+            </div>
+            <div id="keys-table-wrap"></div>
+          </div>
+
+          <div class="connect-grid">
+            <article class="panel config-panel">
+              <div class="panel-kicker">CONNECTION DETAILS</div>
+              <h2>接入配置</h2>
+              <label>Base URL</label>
+              <div class="copy-field"><code id="config-url"></code><button class="icon-button" id="copy-config-url" aria-label="复制 Base URL">⧉</button></div>
+              <label>当前默认客户端密钥预览</label>
+              <div class="copy-field"><code id="config-key">••••••••••••••••••••••••</code><button class="icon-button" id="copy-key" aria-label="复制默认密钥">⧉</button></div>
+              <label style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>支持模型目录 <span id="model-count-hint"></span></span><button type="button" class="text-button" id="refresh-models" style="padding:0;font-size:11px;color:var(--orange)">↻ 同步官方模型</button></label>
+              <div id="model-chips" class="model-chips"></div>
+            </article>
+            <article class="panel code-panel">
+              <div class="code-heading"><h2>调用示例</h2><button class="text-button" id="copy-example">复制代码 ⧉</button></div>
+              <div class="code-tabs">
+                <button class="active" data-code="python">Python</button>
+                <button data-code="tools">Function Calling</button>
+                <button data-code="vision">图片读取</button>
+                <button data-code="curl">cURL</button>
+              </div>
+              <pre><code id="code-example"></code></pre>
+            </article>
+          </div>
+
+          <article class="panel playground">
+            <div class="code-heading"><div><div class="panel-kicker">LIVE PLAYGROUND</div><h2>测试账号池对话</h2></div><span class="pill">官方 API 多号轮询</span></div>
+            <form id="playground-form">
+              <div class="form-columns" style="margin-bottom:12px">
+                <div><label for="playground-model">模型</label><select id="playground-model"></select></div>
+                <div><label for="playground-stream">输出方式</label><select id="playground-stream"><option value="true" selected>SSE 流式</option><option value="false">非流式 JSON</option></select></div>
+              </div>
+              <label class="sr-only" for="playground-input">测试消息</label>
+              <textarea id="playground-input" placeholder="输入测试提示词，例如：仅回复 OK" rows="3" required maxlength="120000"></textarea>
+              <div class="playground-actions"><span id="playground-status">请先确保至少有一个已填写官方 API Key 的「可用」账号</span><button class="button primary" id="playground-send" type="submit">发送请求 ↗</button></div>
+            </form>
+            <pre id="playground-output" hidden aria-live="polite"></pre>
+          </article>
+        </section>
+
+        <section data-section="logs" hidden aria-label="请求日志">
+          <div class="section-heading"><div><h2>最近请求</h2><p>最多保留 10,000 条记录，此处展示最近 100 条。不记录消息正文、图片或凭据。</p></div><span class="pill" id="log-count">0 条</span></div>
+          <div class="table-wrap"><table><thead><tr><th>请求 / 时间</th><th>账号</th><th>API Key</th><th>模型</th><th>状态</th><th>完整耗时</th><th>输出字符</th><th>说明</th></tr></thead><tbody id="logs-body"></tbody></table><div id="logs-empty" class="empty compact-empty"><span class="empty-symbol">≡</span><h3>还没有请求记录</h3><p>账号测试和代理调用会在这里留下记录。</p></div></div>
+        </section>
+        <footer class="main-footer"><span>GPTGodPool <span class="accent">/</span> GPT-GOD 多号签到与官方 API 网关</span><span class="mono">OAUTH CHECKIN · BALANCE · LOAD BALANCE · PROMPT TOOLS</span></footer>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="auth-dialog" class="auth-dialog"><form id="auth-form"><span class="brand-icon">g<span>↗</span></span><div class="eyebrow">GPTGODPOOL CONSOLE</div><h2>连接管理控制台</h2><p>输入管理密钥以管理账号、每日签到、多 Key 与调用记录。密钥保存在数据目录的 <code>admin.key</code> 中。</p><label for="admin-key">管理密钥</label><input type="password" id="admin-key" autocomplete="current-password" required placeholder="粘贴 admin.key 中的密钥"><p id="auth-error" class="form-error" aria-live="polite"></p><button class="button primary full-width" type="submit">进入管理控制台 ↗</button><div class="auth-footer"><i class="status-dot green"></i> 凭据仅发送至当前本地服务</div></form></dialog>
+
+  <dialog id="account-dialog"><form id="account-form"><div class="dialog-heading"><h2>添加 GPT-GOD 账号</h2><button type="button" class="icon-button" data-close="account-dialog" aria-label="关闭">×</button></div><p class="muted">系统会自动为每个账号分配独立设备码；API Key 可在此直接填写，也可稍后 OAuth 登录后自动拉取或补充。</p><label for="account-name">账号名称</label><input id="account-name" placeholder="例如：主号 #1" required maxlength="80"><label for="account-apikey">官方 API Key（可选，来自 gptgod.online/token）</label><input id="account-apikey" placeholder="sk-..." autocomplete="off"><label for="account-proxy">绑定代理（可选）</label><input id="account-proxy" placeholder="http://user:pass@host:port"><div class="form-columns"><div><label for="account-weight">调度权重</label><input id="account-weight" type="number" min="1" max="100" value="1" required></div><div><label for="account-concurrency">最大并发</label><input id="account-concurrency" type="number" min="1" max="32" value="2" required></div></div><p class="form-error" id="account-error" aria-live="polite"></p><div class="dialog-footer"><button type="button" class="button" data-close="account-dialog">取消</button><button class="button primary" type="submit">创建账号 ↗</button></div></form></dialog>
+
+  <dialog id="login-dialog"><div class="dialog-heading"><h2>GPT-GOD OAuth 授权登录 <small id="login-account-name"></small></h2><button type="button" class="icon-button" data-close="login-dialog" aria-label="关闭">×</button></div><div class="login-steps"><p><b>方式一（浏览器扫码/链接）：</b>打开下方授权链接确认授权：</p><div class="copy-field"><code id="login-url-text"></code><button type="button" class="icon-button" id="copy-login-url" aria-label="复制登录链接">⧉</button></div><div style="margin:14px 0;display:flex;gap:10px;align-items:center"><a id="open-login-link" class="button primary" href="#" target="_blank" rel="noopener noreferrer">在浏览器中打开授权页 ↗</a><span class="pill mono" id="login-code-pill"></span></div><p><b>轮询状态：</b><strong id="login-phase-label" class="accent">等待确认…</strong></p><hr style="border:0;border-top:1px solid var(--border);margin:18px 0"><form id="auto-oauth-form"><p><b>方式二（邮箱密码自动 OAuth）：</b>直接登录并自动完成 OAuth 授权与建 Key，无需浏览器确认。</p><div class="form-columns"><div><label for="auto-oauth-email">GPT-GOD 邮箱</label><input id="auto-oauth-email" type="email" placeholder="you@outlook.com" required></div><div><label for="auto-oauth-password">登录密码 <span id="auto-oauth-pwd-hint" class="muted"></span></label><input id="auto-oauth-password" type="password" placeholder="已保存密码会自动填入"></div></div><div style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input id="auto-oauth-create-key" type="checkbox" checked style="width:auto"> 无 Key 时自动创建官方 API Key</label><button type="submit" class="button primary compact" id="auto-oauth-submit">执行自动 OAuth ↗</button></div></form></div><p class="form-error" id="login-error" aria-live="polite"></p><div class="dialog-footer"><button type="button" class="button" id="cancel-login-btn">取消授权</button><button type="button" class="button primary" data-close="login-dialog">完成返回</button></div></dialog>
+
+  <dialog id="apikey-dialog"><form id="apikey-form"><div class="dialog-heading"><h2>配置账号官方 API Key <small id="apikey-account-name"></small></h2><button type="button" class="icon-button" data-close="apikey-dialog" aria-label="关闭">×</button></div><p class="muted">用于直连 <code>https://api.gptgod.online/v1/chat/completions</code> 多号负载均衡。已 OAuth 登录的账号可直接点击下方按钮一键在 GPT-GOD 创建新 Key 并绑定，或拉取已有 Key 列表进行轮换。</p><div style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="upstream-key-title" value="gptgodpool" placeholder="新建 Key 名称" maxlength="80" style="width:160px"><button type="button" class="button primary compact" id="create-upstream-key-btn">＋ 一键新建官方 Key</button><button type="button" class="button compact" id="fetch-upstream-keys-btn">↻ 拉取已有列表</button></div><div id="upstream-keys-list" class="model-chips"></div><label for="account-apikey-edit">官方 API Key</label><input id="account-apikey-edit" placeholder="sk-...（留空则清除）" autocomplete="off"><p class="form-error" id="apikey-error" aria-live="polite"></p><div class="dialog-footer"><button type="button" class="button" data-close="apikey-dialog">取消</button><button type="submit" class="button primary">保存 API Key ↗</button></div></form></dialog>
+
+  <dialog id="onboard-dialog" style="width:min(720px,calc(100% - 28px))"><div class="dialog-heading"><h2>邮箱池并发注册 / 自动 OAuth 与建 Key</h2><button type="button" class="icon-button" data-close="onboard-dialog" aria-label="关闭">×</button></div><div class="code-tabs" style="margin:12px 0 16px"><button type="button" class="active" data-onboard-tab="concurrent">并发自动顺延注册</button><button type="button" data-onboard-tab="pool">单号辅助注册</button><button type="button" data-onboard-tab="batch">已有账密批量 OAuth</button></div><p class="muted" id="onboard-pool-stats" style="margin-bottom:12px">正在加载邮箱池状态…</p><div id="onboard-tab-concurrent"><div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:12px"><div><label for="batch-assist-provider" style="margin-top:0">邮箱池来源</label><select id="batch-assist-provider"><option value="outlook">Outlook 邮箱池</option><option value="cloudflare">Cloudflare 临时邮箱</option></select></div><div><label for="batch-assist-target" style="margin-top:0">注册目标数量</label><input id="batch-assist-target" type="number" min="1" max="100" value="5"></div><div><label for="batch-assist-concurrency" style="margin-top:0">并发浏览器数 (1-6)</label><input id="batch-assist-concurrency" type="number" min="1" max="6" value="2"></div></div><div style="margin:12px 0;display:flex;gap:14px;flex-wrap:wrap;align-items:center"><label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input id="batch-assist-use-proxy-pool" type="checkbox" checked style="width:auto"> 从代理池独占分配独立代理</label><label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input id="batch-assist-auto-submit" type="checkbox" checked style="width:auto"> 收码后自动填入并点击创建账号</label><label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input id="batch-assist-create-key" type="checkbox" checked style="width:auto"> 自动 OAuth + 创建官方 Key</label><label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input id="batch-assist-checkin" type="checkbox" style="width:auto"> 入库后立即签到</label></div><p class="muted" style="margin:4px 0 12px">自动平铺拉起多个可见 Chrome/Edge 并填好邮箱密码；你只需在各窗口里点发送验证码并手填图形验证码，后台收到 4 位邮箱验证码后会自动填入、自动点创建账号、完成 OAuth + 建 Key 入库，并立即顺延拉起下一个邮箱直到达成目标。</p><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><button type="button" class="button primary" id="batch-assist-start">启动并发注册队列 ↗</button><button type="button" class="button" id="batch-assist-stop" hidden>停止并关闭所有窗口</button><span class="pill mono" id="batch-assist-progress" hidden>0 / 0</span></div><p class="muted" id="batch-assist-summary" hidden style="margin:8px 0;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:#111518"></p><div id="batch-assist-slots" style="margin-top:10px"></div><div class="dialog-footer"><button type="button" class="button" data-close="onboard-dialog">关闭弹窗（后台继续运行）</button></div></div><div id="onboard-tab-pool" hidden><div style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="onboard-provider" style="width:160px"><option value="outlook">Outlook 邮箱池</option><option value="cloudflare">Cloudflare 临时邮箱</option></select><button type="button" class="button primary compact" id="onboard-pick-next">提取下一个待用邮箱</button><button type="button" class="button compact" id="onboard-blacklist">拉黑当前邮箱</button></div><label for="onboard-email">邮箱地址</label><div class="copy-field"><input id="onboard-email" type="email" placeholder="点击上方提取或手动填入" style="border:0;background:transparent;padding:0"><button type="button" class="icon-button" id="copy-onboard-email" aria-label="复制邮箱">⧉</button></div><label for="onboard-password">登录密码（自动保存至 registration-secrets.json）</label><div class="copy-field"><input id="onboard-password" type="text" placeholder="自动生成的强密码" style="border:0;background:transparent;padding:0"><button type="button" class="icon-button" id="copy-onboard-password" aria-label="复制密码">⧉</button></div><div style="margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="button primary compact" id="onboard-launch-browser">1. 打开浏览器自动填表（自动收码并入库）↗</button><button type="button" class="button compact" id="onboard-cancel-browser" hidden>取消浏览器会话</button><a id="onboard-register-link" class="button subtle compact" href="https://gptgod.online/register" target="_blank" rel="noopener noreferrer">仅打开注册页 ↗</a><button type="button" class="button compact" id="onboard-poll-code">手动拉取 4 位验证码</button><span class="pill mono" id="onboard-code-result" hidden></span></div><p class="muted" id="onboard-browser-status" hidden style="margin:8px 0;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:#111518"></p><div style="margin:12px 0;display:flex;gap:14px;flex-wrap:wrap;align-items:center"><label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input id="onboard-use-proxy-pool" type="checkbox" checked style="width:auto"> 从代理池自动分配独立代理</label><label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input id="onboard-create-key" type="checkbox" checked style="width:auto"> 自动创建官方 API Key</label><label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input id="onboard-auto-checkin" type="checkbox" style="width:auto"> 入库后立即签到</label></div><div class="dialog-footer"><button type="button" class="button" data-close="onboard-dialog">关闭</button><button type="button" class="button primary" id="onboard-run-single">手动触发：自动 OAuth + 建 Key 入库 ↗</button></div></div><div id="onboard-tab-batch" hidden><p class="muted">为已注册的 GPT-GOD 账号批量执行：密码登录 → 自动 OAuth 获取刷新令牌 → 自动创建官方 API Key → 入库。</p><label for="onboard-batch-input">账号列表（每行 <code>email----password</code> 或 <code>email:password</code>）</label><textarea id="onboard-batch-input" class="json-editor" rows="7" placeholder="user1@outlook.com----StrongPass123!&#10;user2@outlook.com----StrongPass456!"></textarea><div style="margin:12px 0;display:flex;gap:14px;flex-wrap:wrap;align-items:center"><label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input id="onboard-batch-create-key" type="checkbox" checked style="width:auto"> 自动创建官方 API Key</label><label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input id="onboard-batch-checkin" type="checkbox" style="width:auto"> 入库后立即签到</label></div><pre id="onboard-batch-output" hidden style="max-height:180px;overflow:auto;background:#111518;border:1px solid var(--border);padding:10px;border-radius:6px"></pre><div class="dialog-footer"><button type="button" class="button" data-close="onboard-dialog">关闭</button><button type="button" class="button primary" id="onboard-run-batch">开始批量自动 OAuth + 建 Key ↗</button></div></div><p class="form-error" id="onboard-error" aria-live="polite"></p></dialog>
+
+  <dialog id="import-dialog"><form id="import-form"><div class="dialog-heading"><h2>导入账号配置</h2><button type="button" class="icon-button" data-close="import-dialog" aria-label="关闭">×</button></div><p class="muted">支持导入本工具导出的 <code>gptgodpool-accounts.json</code> 备份，或单个包含 <code>api_key</code> / <code>refresh_token</code> 的 JSON 对象。</p><label for="import-file">选择 JSON 文件（可选）</label><input id="import-file" type="file" accept=".json,application/json"><label for="import-json">或直接粘贴 JSON 内容</label><textarea id="import-json" class="json-editor" rows="10" placeholder='{"accounts": [...]} 或 {"name": "号1", "api_key": "sk-..."}' required></textarea><p class="form-error" id="import-error" aria-live="polite"></p><div class="dialog-footer"><button type="button" class="button" data-close="import-dialog">取消</button><button class="button primary" type="submit">导入账号 ↗</button></div></form></dialog>
+
+  <dialog id="key-dialog"><form id="key-form"><div class="dialog-heading"><h2>新建客户端 API Key</h2><button type="button" class="icon-button" data-close="key-dialog" aria-label="关闭">×</button></div><p class="muted">为不同客户端或应用分配独立的 API Key，可单独启停、吊销与统计请求数。</p><label for="key-name">密钥名称</label><input id="key-name" placeholder="例如：Cursor / RooCode / 测试脚本" required maxlength="80"><p class="form-error" id="key-error" aria-live="polite"></p><div class="dialog-footer"><button type="button" class="button" data-close="key-dialog">取消</button><button class="button primary" type="submit">生成 Key ↗</button></div></form></dialog>
+
+  <dialog id="proxy-pool-dialog" style="width:min(680px,calc(100% - 28px))"><form id="proxy-pool-form"><div class="dialog-heading"><h2>代理池配置（一端口一账号绑定）</h2><button type="button" class="icon-button" data-close="proxy-pool-dialog" aria-label="关闭">×</button></div><p class="muted">支持 Clash Verge 多端口监听或常规代理列表，每行支持：纯端口号（如 <code>10001</code>）、带备注端口（如 <code>10001 US</code> 或 <code>(10001, "US")</code>）、端口区间（如 <code>10001-10010</code>）、<code>host:port</code>、<code>host:port:user:pass</code> 或完整 <code>http://</code> / <code>socks5://</code> 代理 URL。注册新号时会自动挑选一个未占用节点作为浏览器出口并永久绑定给该账号。</p><div class="form-columns"><div><label for="pp-scheme">纯端口默认协议</label><select id="pp-scheme"><option value="http" selected>http</option><option value="socks5">socks5</option></select></div><div><label for="pp-host">纯端口默认主机</label><input id="pp-host" value="127.0.0.1" placeholder="127.0.0.1" required></div></div><label for="pp-raw">代理节点列表（每行一个，留空并保存即清空代理池）</label><textarea id="pp-raw" class="json-editor" rows="7" placeholder="10001 节点A&#10;10002 节点B&#10;10003-10010&#10;http://127.0.0.1:7891"></textarea><div style="margin:12px 0;display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:space-between"><label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input id="pp-exclusive" type="checkbox" checked style="width:auto"> 严格一节点一账号（无空闲节点时停止分配）</label><span class="pill mono" id="pp-stats">共 0 · 空闲 0</span></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="button compact" id="pp-assign-unbound">为未配代理的已有账号 1:1 分配</button><button type="button" class="button compact" id="pp-reassign-all">为全部账号按池重新 1:1 分配</button></div><div id="pp-entries-wrap" style="max-height:200px;overflow:auto"></div><p class="form-error" id="pp-error" aria-live="polite"></p><div class="dialog-footer"><button type="button" class="button" data-close="proxy-pool-dialog">关闭</button><button type="submit" class="button primary">保存代理池 ↗</button></div></form></dialog>
+
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
