@@ -30,6 +30,38 @@ bash ./deploy.sh
 
 如需使用邮箱池，请复制 `outlook_accounts.example.txt` 为 `outlook_accounts.txt` 并填入自己的邮箱池（已加入 `.gitignore`，不会被提交）。
 
+## 代理池配置与 Clash Verge 多端口扩展脚本
+
+项目内置通用代理池（WebUI -> **代理池与一节点一账号绑定**），支持为每个新注册或已入库账号**独占绑定一个代理端口**（避免多个账号共用出口 IP 触发同 IP 签到风控）。
+
+如果你使用 **Clash Verge / Clash Verge Rev**，可以在 **订阅 -> 全局扩展脚本（或对应订阅的扩展脚本）** 中添加以下脚本，自动为订阅里的每个有效节点分配一个本地独立 `mixed` 监听端口（从 `20701` 起递增，自动跳过流量/到期提示项）：
+
+```javascript
+function main(config) {
+  const nodes = (config.proxies || []).filter(
+    (p) => p.name && !/剩余流量|距离下次重置|套餐到期/.test(p.name)
+  );
+  config.listeners = (config.listeners || []).concat(
+    nodes.map((p, i) => ({
+      name: `ft-pool-${i + 1}`,
+      type: "mixed",
+      port: 20701 + i,
+      listen: "127.0.0.1",
+      proxy: p.name,
+    }))
+  );
+  return config;
+}
+```
+
+保存并重载配置后，在 WebUI 代理池文本框中直接填入对应的端口范围或逐行端口即可（按实际节点数量调整结束端口），例如：
+
+```text
+20701-20720
+```
+
+也支持标准代理 URL 或带节点备注的格式（如 `http://127.0.0.1:20701`、`socks5://127.0.0.1:20701` 或 `20701 节点A`）。保存后勾选“注册时自动从代理池分配并独占绑定”，并发拉起注册窗口和后续签到/查积分请求都会走该账号专属节点。
+
 ## 邮箱池辅助注册 & 批量自动 OAuth / 建 Key 命令行
 
 ```powershell

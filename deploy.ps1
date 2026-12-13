@@ -10,9 +10,12 @@ Set-Location -LiteralPath $PSScriptRoot
 function Find-Python311 {
     if (Get-Command py -ErrorAction SilentlyContinue) {
         try {
-            & py -3.11 -c "import sys; raise SystemExit(0 if sys.version_info[:2] == (3, 11) else 1)" 2>$null
-            if ($LASTEXITCODE -eq 0) {
-                return @{ Exe = 'py'; Args = @('-3.11') }
+            $exe = (& py -3.11 -c "import sys; print(sys.executable if sys.version_info[:2] == (3, 11) else '')" 2>$null | Select-Object -First 1)
+            if ($LASTEXITCODE -eq 0 -and $exe) {
+                $exe = $exe.Trim()
+                if ($exe -and (Test-Path -LiteralPath $exe)) {
+                    return $exe
+                }
             }
         } catch {}
     }
@@ -25,9 +28,12 @@ function Find-Python311 {
     )
     foreach ($p in $candidates) {
         if ($p -and (Test-Path -LiteralPath $p)) {
-            & $p -c "import sys; raise SystemExit(0 if sys.version_info[:2] == (3, 11) else 1)" 2>$null
-            if ($LASTEXITCODE -eq 0) {
-                return @{ Exe = $p; Args = @() }
+            $exe = (& $p -c "import sys; print(sys.executable if sys.version_info[:2] == (3, 11) else '')" 2>$null | Select-Object -First 1)
+            if ($LASTEXITCODE -eq 0 -and $exe) {
+                $exe = $exe.Trim()
+                if ($exe -and (Test-Path -LiteralPath $exe)) {
+                    return $exe
+                }
             }
         }
     }
@@ -35,9 +41,12 @@ function Find-Python311 {
     foreach ($cmd in @('python3.11', 'python')) {
         $found = Get-Command $cmd -ErrorAction SilentlyContinue
         if ($found) {
-            & $found.Source -c "import sys; raise SystemExit(0 if sys.version_info[:2] == (3, 11) else 1)" 2>$null
-            if ($LASTEXITCODE -eq 0) {
-                return @{ Exe = $found.Source; Args = @() }
+            $exe = (& $found.Source -c "import sys; print(sys.executable if sys.version_info[:2] == (3, 11) else '')" 2>$null | Select-Object -First 1)
+            if ($LASTEXITCODE -eq 0 -and $exe) {
+                $exe = $exe.Trim()
+                if ($exe -and (Test-Path -LiteralPath $exe)) {
+                    return $exe
+                }
             }
         }
     }
@@ -46,8 +55,8 @@ function Find-Python311 {
 }
 
 Write-Host '[GPTGodPool] Detecting local Python 3.11...'
-$py = Find-Python311
-Write-Host "[GPTGodPool] Found Python 3.11: $($py.Exe) $($py.Args -join ' ')"
+$pyExe = Find-Python311
+Write-Host "[GPTGodPool] Found Python 3.11: $pyExe"
 
 $venvDir = Join-Path $PSScriptRoot '.venv'
 $venvPython = Join-Path $venvDir 'Scripts\python.exe'
@@ -59,7 +68,7 @@ if ($Recreate -and (Test-Path -LiteralPath $venvDir)) {
 
 if (-not (Test-Path -LiteralPath $venvPython)) {
     Write-Host '[GPTGodPool] Creating virtual environment .venv with Python 3.11...'
-    & $py.Exe @($py.Args + @('-m', 'venv', $venvDir))
+    & $pyExe -m venv $venvDir
     if ($LASTEXITCODE -ne 0) { throw 'Failed to create Python 3.11 virtual environment.' }
 } else {
     & $venvPython -c "import sys; print('[GPTGodPool] Reusing existing .venv Python', sys.version.split()[0])"
