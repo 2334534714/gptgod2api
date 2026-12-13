@@ -18,6 +18,7 @@ const state = {
   browserAssistTimer: null,
   batchAssistTimer: null,
   batchAssistLastSucceeded: 0,
+  batchAssistSlotsKey: '',
   proxyPool: { count: 0, bound_count: 0, free_count: 0, exclusive: true },
 };
 const baseURL = location.origin + '/v1';
@@ -820,24 +821,44 @@ function renderBatchAssist(res) {
     done: '已结束',
   };
   const slots = res.slots || [];
+  const wrap = $('#batch-assist-slots');
   if (!slots.length) {
-    $('#batch-assist-slots').innerHTML = '';
+    state.batchAssistSlotsKey = '';
+    wrap.innerHTML = '';
     return;
   }
-  $('#batch-assist-slots').innerHTML = `<div class="table-wrap"><table><thead><tr><th>窗口</th><th>当前邮箱 / 代理 / 验证码</th><th>阶段</th><th>操作</th></tr></thead><tbody>${slots.map((s) => {
+  const renderKey = JSON.stringify({ running, slots });
+  if (renderKey === state.batchAssistSlotsKey) {
+    return;
+  }
+  const prevList = wrap.querySelector('.slot-list');
+  const prevScrollTop = prevList ? prevList.scrollTop : 0;
+  state.batchAssistSlotsKey = renderKey;
+  wrap.innerHTML = `<div class="slot-list">${slots.map((s) => {
     const badgeCls = s.phase === 'succeeded' || s.phase === 'done' ? 'ready' : s.phase === 'failed' ? 'expired' : 'cooldown';
     const canAct = running && Boolean(s.email) && !['done', 'idle', 'onboarding'].includes(s.phase);
-    const pxTag = s.proxy ? ` <span class="pill mono" title="${escapeHTML(s.proxy_label || s.proxy)}">${escapeHTML(s.proxy)}${s.proxy_label ? ' · ' + escapeHTML(s.proxy_label) : ''}</span>` : '';
-    return `<tr>
-      <td class="mono">#${s.slot_id}</td>
-      <td><span class="mono">${escapeHTML(s.email || '—')}</span>${pxTag}${s.code ? ` <span class="pill mono">${escapeHTML(s.code)}</span>` : ''}<span class="secondary">${escapeHTML(s.message || '')}</span></td>
-      <td><span class="status ${badgeCls}">${escapeHTML(phaseLabel[s.phase] || s.phase)}</span></td>
-      <td><div class="account-actions">
-        <button type="button" data-slot-skip="${s.slot_id}" ${canAct ? '' : 'disabled'}>跳过换下一个</button>
-        <button type="button" class="danger" data-slot-blacklist="${s.slot_id}" ${canAct ? '' : 'disabled'}>拉黑邮箱</button>
-      </div></td>
-    </tr>`;
-  }).join('')}</tbody></table></div>`;
+    const pxTag = s.proxy ? `<span class="pill mono" title="${escapeHTML(s.proxy_label || s.proxy)}">${escapeHTML(s.proxy)}${s.proxy_label ? ' · ' + escapeHTML(s.proxy_label) : ''}</span>` : '';
+    const codeTag = s.code ? `<span class="pill mono">验证码 ${escapeHTML(s.code)}</span>` : '';
+    return `<div class="slot-card">
+      <div class="slot-head">
+        <div class="slot-id">
+          <span class="pill mono">#${s.slot_id}</span>
+          <span class="mono slot-email">${escapeHTML(s.email || '—')}</span>
+          <span class="status ${badgeCls}">${escapeHTML(phaseLabel[s.phase] || s.phase)}</span>
+        </div>
+        <div class="slot-actions">
+          <button type="button" class="button compact" data-slot-skip="${s.slot_id}" ${canAct ? '' : 'disabled'}>跳过</button>
+          <button type="button" class="button compact danger" data-slot-blacklist="${s.slot_id}" ${canAct ? '' : 'disabled'}>拉黑并换下一个</button>
+        </div>
+      </div>
+      ${pxTag || codeTag ? `<div class="slot-meta">${pxTag}${codeTag}</div>` : ''}
+      ${s.message ? `<div class="slot-msg">${escapeHTML(s.message)}</div>` : ''}
+    </div>`;
+  }).join('')}</div>`;
+  const nextList = wrap.querySelector('.slot-list');
+  if (nextList && prevScrollTop > 0) {
+    nextList.scrollTop = prevScrollTop;
+  }
 }
 
 async function pollBatchAssistStatus() {
