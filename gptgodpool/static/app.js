@@ -18,6 +18,7 @@ const state = {
   browserAssistTimer: null,
   batchAssistTimer: null,
   batchAssistLastSucceeded: 0,
+  proxyPool: { count: 0, bound_count: 0, free_count: 0, exclusive: true },
 };
 const baseURL = location.origin + '/v1';
 let toastTimer;
@@ -200,6 +201,7 @@ async function refresh() {
     state.accounts = result.accounts;
     state.keys = result.keys || [];
     state.autoCheckinEnabled = Boolean(result.auto_checkin_enabled);
+    state.proxyPool = result.proxy_pool || { count: 0, bound_count: 0, free_count: 0, exclusive: true };
     const ready = result.accounts.filter((a) => a.enabled && a.has_api_key && a.state === 'ready').length;
     const oauthCount = result.accounts.filter((a) => a.oauth_authorized).length;
     const checkedToday = result.accounts.filter((a) => a.checked_in_today).length;
@@ -522,7 +524,41 @@ $('#refresh-models')?.addEventListener('click', async () => {
   } catch (err) { toast(err.message); }
   finally { btn.disabled = false; }
 });
-$('#add-account').addEventListener('click', () => { text('#account-error', ''); $('#account-dialog').showModal(); });
+function syncAccountAutoProxyUI() {
+  const autoBox = $('#account-auto-proxy');
+  const proxyInput = $('#account-proxy');
+  const pp = state.proxyPool || { count: 0, free_count: 0, exclusive: true };
+  if (pp.count > 0 && pp.free_count > 0) {
+    text('#account-auto-proxy-label', `从代理池自动分配（空闲 ${pp.free_count}/${pp.count}）`);
+  } else if (pp.count > 0 && !pp.exclusive) {
+    text('#account-auto-proxy-label', `从代理池自动分配（共 ${pp.count} · 按最少占用）`);
+  } else if (pp.count > 0) {
+    text('#account-auto-proxy-label', `从代理池自动分配（暂无空闲 0/${pp.count}）`);
+  } else {
+    text('#account-auto-proxy-label', '从代理池自动分配（未配置代理池）');
+  }
+  proxyInput.disabled = autoBox.checked;
+  proxyInput.placeholder = autoBox.checked
+    ? '保存时将自动从代理池分配空闲节点'
+    : 'http://user:pass@host:port';
+}
+
+$('#account-auto-proxy').addEventListener('change', () => {
+  if ($('#account-auto-proxy').checked) {
+    $('#account-proxy').value = '';
+  }
+  syncAccountAutoProxyUI();
+  if (!$('#account-auto-proxy').checked) $('#account-proxy').focus();
+});
+
+$('#add-account').addEventListener('click', () => {
+  text('#account-error', '');
+  $('#account-form').reset();
+  const pp = state.proxyPool || { count: 0, free_count: 0, exclusive: true };
+  $('#account-auto-proxy').checked = pp.count > 0 && (pp.free_count > 0 || !pp.exclusive);
+  syncAccountAutoProxyUI();
+  $('#account-dialog').showModal();
+});
 $('#open-import').addEventListener('click', () => { text('#import-error', ''); $('#import-file').value = ''; $('#import-dialog').showModal(); });
 $('#create-key-btn').addEventListener('click', () => { text('#key-error', ''); $('#key-dialog').showModal(); });
 $('#account-search').addEventListener('input', () => renderAccounts());
@@ -1170,20 +1206,23 @@ $('#auth-form').addEventListener('submit', async (event) => {
 $('#account-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   text('#account-error', '');
+  const autoAssignProxy = $('#account-auto-proxy').checked;
   try {
-    await api('/api/accounts', {
+    const created = await api('/api/accounts', {
       method: 'POST',
       body: JSON.stringify({
         name: $('#account-name').value.trim(),
         api_key: $('#account-apikey').value.trim(),
-        proxy: $('#account-proxy').value.trim(),
+        proxy: autoAssignProxy ? '' : $('#account-proxy').value.trim(),
+        auto_assign_proxy: autoAssignProxy,
         weight: Number($('#account-weight').value),
         max_concurrency: Number($('#account-concurrency').value),
       }),
     });
     $('#account-dialog').close();
     $('#account-form').reset();
-    toast('账号已创建（已自动分配独立设备码）');
+    const proxyHint = created?.proxy ? ` · 已绑定代理 ${created.proxy}` : '';
+    toast(`账号已创建（已自动分配独立设备码${proxyHint}）`);
     await refresh();
   } catch (error) { text('#account-error', error.message); }
 });

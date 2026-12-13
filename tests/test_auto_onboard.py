@@ -994,6 +994,50 @@ def test_proxy_pool_1to1_binding_for_existing_and_concurrent_registration(tmp_pa
         assert client.post("/api/proxy-pool/allocate", headers=admin).status_code == 409
 
 
+def test_manual_add_account_auto_assign_proxy_from_pool(tmp_path: Path):
+    mock = MockAutoGodState()
+    app = create_app(tmp_path / "data", god_transport_factory=mock.make_transport, enable_schedulers=False)
+    with TestClient(app) as client:
+        admin = {"Authorization": "Bearer " + app.state.store.admin_key}
+
+        # Empty proxy pool + auto_assign_proxy -> 400
+        empty_res = client.post(
+            "/api/accounts",
+            headers=admin,
+            json={"name": "no_pool", "auto_assign_proxy": True},
+        )
+        assert empty_res.status_code == 400
+
+        # Configure 2-port exclusive pool
+        assert (
+            client.put(
+                "/api/proxy-pool",
+                headers=admin,
+                json={"raw_text": "10021-10022", "default_scheme": "http", "default_host": "127.0.0.1", "exclusive": True},
+            ).status_code
+            == 200
+        )
+
+        # Create two accounts with auto_assign_proxy=True -> get distinct ports 10021 and 10022
+        a1 = client.post("/api/accounts", headers=admin, json={"name": "m1", "auto_assign_proxy": True})
+        a2 = client.post("/api/accounts", headers=admin, json={"name": "m2", "auto_assign_proxy": True})
+        assert a1.status_code == 201 and a1.json()["proxy"] == "http://127.0.0.1:10021"
+        assert a2.status_code == 201 and a2.json()["proxy"] == "http://127.0.0.1:10022"
+
+        # Pool exhausted in exclusive mode -> 409
+        a3 = client.post("/api/accounts", headers=admin, json={"name": "m3", "auto_assign_proxy": True})
+        assert a3.status_code == 409
+
+        # Manual proxy still works even when pool is exhausted
+        a4 = client.post(
+            "/api/accounts",
+            headers=admin,
+            json={"name": "m4", "proxy": "http://127.0.0.1:19999", "auto_assign_proxy": False},
+        )
+        assert a4.status_code == 201 and a4.json()["proxy"] == "http://127.0.0.1:19999"
+
+
+
 
 
 

@@ -13,6 +13,7 @@ class AccountCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     api_key: str = Field(default="", max_length=256)
     proxy: str = Field(default="", max_length=512)
+    auto_assign_proxy: bool = False
     weight: int = Field(default=1, ge=1, le=100)
     max_concurrency: int = Field(default=2, ge=1, le=32)
 

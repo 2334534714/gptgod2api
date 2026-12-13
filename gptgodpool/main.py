@@ -486,7 +486,17 @@ def create_app(
     async def add_account(account: AccountCreate):
         if len(app.state.store.accounts()) >= 1000:
             raise HTTPException(409, "账号数已达到 1000 个")
-        return app.state.store.create_account(account)
+        proxy_value = account.proxy.strip()
+        if account.auto_assign_proxy and not proxy_value:
+            picked = app.state.proxy_pool.allocate_next()
+            if picked is None:
+                pp = app.state.proxy_pool.summary()
+                if pp["count"] == 0:
+                    raise HTTPException(400, "代理池为空，请先点击「代理池」配置代理节点或取消自动分配")
+                raise HTTPException(409, "代理池已无空闲代理（严格一节点一账号模式），请扩容代理池或手动填写代理")
+            proxy_value = picked.url
+        effective = account.model_copy(update={"proxy": proxy_value})
+        return app.state.store.create_account(effective)
 
     @app.patch("/api/accounts/{account_id}", dependencies=[Depends(admin)])
     async def patch_account(account_id: str, patch: AccountPatch):
